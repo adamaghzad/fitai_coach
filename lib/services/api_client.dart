@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -10,7 +11,8 @@ class AuthResult {
 }
 
 class ApiClient {
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({http.Client? client}) : _client = client ?? http.Client
+  ();
 
   static const String baseUrl = 'https://intensely-pleasing-bear.ngrok-free.app/api';
 
@@ -39,23 +41,47 @@ class ApiClient {
   }
 
   Future<AuthResult> login({required String email, required String password}) async {
-    final uri = Uri.parse('$baseUrl/auth/login');
-    final response = await _client.post(
-      uri,
-      headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode(<String, dynamic>{
-        'email': email,
-        'password': password,
-      }),
-    );
-    final body = await _handleJsonResponse(response);
-    final token = body['token']?.toString();
-    if (token == null || token.isEmpty) {
-      throw Exception('Token manquant dans la reponse');
+    try {
+      print('Attempting to login to: $baseUrl/auth/login');
+      final uri = Uri.parse('$baseUrl/auth/login');
+      print('Request URL: $uri');
+      
+      final response = await _client.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode(<String, dynamic>{
+          'email': email,
+          'password': password,
+        }),
+      ).timeout(const Duration(seconds: 30));
+      
+      print('Response status: ${response.statusCode}');
+      print('Response body: ${response.body}');
+      
+      if (response.statusCode == 200) {
+        final body = await _handleJsonResponse(response);
+        final token = body['token']?.toString();
+        if (token == null || token.isEmpty) {
+          throw Exception('Token manquant dans la reponse');
+        }
+        final user = body['user'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+        final role = (user['role'] ?? 'athlete').toString();
+        return AuthResult(token: token, role: role);
+      } else {
+        throw Exception('Échec de la connexion: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Login error: $e');
+      if (e is http.ClientException) {
+        throw Exception('Erreur de connexion au serveur: ${e.message}');
+      } else if (e is TimeoutException) {
+        throw Exception('La connexion a expiré. Veuillez réessayer.');
+      }
+      rethrow;
     }
-    final user = body['user'] as Map<String, dynamic>? ?? const <String, dynamic>{};
-    final role = (user['role'] ?? 'athlete').toString();
-    return AuthResult(token: token, role: role);
   }
 
   Future<AuthResult> register({required String email, required String password}) async {
@@ -518,7 +544,7 @@ class ApiClient {
   Future<Map<String, dynamic>> adminGetStatsSummary({
     required String token,
   }) async {
-    final uri = Uri.parse('$baseUrl/admin/stats/summary');
+    final uri = Uri.parse('$baseUrl/api/admin/stats/summary');
     final response = await _client.get(
       uri,
       headers: <String, String>{
@@ -533,7 +559,7 @@ class ApiClient {
     required String token,
     int days = 7,
   }) async {
-    final uri = Uri.parse('$baseUrl/admin/stats/activity').replace(
+    final uri = Uri.parse('$baseUrl/api/admin/stats/activity').replace(
       queryParameters: <String, String>{'days': days.toString()},
     );
     final response = await _client.get(

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class UserProfile {
   final String firstName;
@@ -94,7 +96,9 @@ class WorkoutPlanDay {
 }
 
 class AppState extends ChangeNotifier {
-  AppState();
+  AppState() {
+    _loadAuthData();
+  }
 
   UserProfile _profile = const UserProfile(
     firstName: 'Alex',
@@ -108,27 +112,50 @@ class AppState extends ChangeNotifier {
   UserProfile get profile => _profile;
 
   String? _authToken;
-
   String? get authToken => _authToken;
 
   String _userRole = 'athlete';
-
   String get userRole => _userRole;
 
-  void setAuthToken(String token) {
+  bool _isLoading = true;
+  bool get isLoading => _isLoading;
+
+  Future<void> _loadAuthData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _authToken = prefs.getString('auth_token');
+      _userRole = prefs.getString('user_role') ?? 'athlete';
+    } catch (e) {
+      debugPrint('Error loading auth data: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAuthToken(String token) async {
     _authToken = token;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_token', token);
     notifyListeners();
   }
 
-  void clearAuthToken() {
+  Future<void> setUserRole(String role) async {
+    _userRole = role;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_role', role);
+    notifyListeners();
+  }
+
+  Future<void> clearAuthToken() async {
     _authToken = null;
     _userRole = 'athlete';
     _weeklyPlan.clear();
-    notifyListeners();
-  }
-
-   void setUserRole(String role) {
-    _userRole = role;
+    
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('auth_token');
+    await prefs.remove('user_role');
+    
     notifyListeners();
   }
 
